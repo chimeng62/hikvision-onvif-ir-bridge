@@ -160,7 +160,13 @@ async def test_camera_action(
     username = validate_username(username)
     token = validate_token(token)
     engine = app.state.isapi_engine
-    result = await engine.execute_action(username, token)
+    import uuid
+    result = await engine.execute_action(
+        username,
+        token,
+        source="ui",
+        correlation_id=str(uuid.uuid4()),
+    )
     if not result.ok:
         raise HTTPException(status_code=502, detail=result.message)
     return {
@@ -168,3 +174,58 @@ async def test_camera_action(
         "status_code": result.status_code,
         "message": result.message,
     }
+
+
+
+@router.post("/cameras/{username}/ptz/{direction}")
+async def ptz_direction(
+    username: str,
+    direction: str,
+    repo: JsonConfigRepository = Depends(get_repository),
+) -> dict:
+    from app.main import app
+
+    username = validate_username(username)
+    if direction == "stop":
+        app.state.auto_stop.cancel(username)
+        result = await app.state.isapi_engine.stop(username, source="ui")
+        if not result.ok:
+            raise HTTPException(status_code=502, detail=result.message)
+        return {"ok": True, "message": result.message}
+    vectors = {
+        "up": (0.0, 1.0, 0.0),
+        "down": (0.0, -1.0, 0.0),
+        "left": (-1.0, 0.0, 0.0),
+        "right": (1.0, 0.0, 0.0),
+        "zoom_in": (0.0, 0.0, 1.0),
+        "zoom_out": (0.0, 0.0, -1.0),
+    }
+    if direction not in vectors:
+        raise HTTPException(status_code=404, detail="unknown PTZ direction")
+    pan, tilt, zoom = vectors[direction]
+    result = await app.state.isapi_engine.continuous_move(
+        username,
+        pan,
+        tilt,
+        zoom,
+        source="ui",
+    )
+    if not result.ok:
+        raise HTTPException(status_code=502, detail=result.message)
+    app.state.auto_stop.replace(username, 5.0)
+    return {"ok": True, "message": result.message}
+
+
+@router.post("/cameras/{username}/ptz/stop")
+async def ptz_stop(
+    username: str,
+    repo: JsonConfigRepository = Depends(get_repository),
+) -> dict:
+    from app.main import app
+
+    username = validate_username(username)
+    app.state.auto_stop.cancel(username)
+    result = await app.state.isapi_engine.stop(username, source="ui")
+    if not result.ok:
+        raise HTTPException(status_code=502, detail=result.message)
+    return {"ok": True, "message": result.message}

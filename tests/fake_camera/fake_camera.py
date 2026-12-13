@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import PlainTextResponse
+from defusedxml import ElementTree
 
 
 class DigestState:
@@ -49,6 +50,13 @@ class DigestState:
 
 fake = DigestState()
 app = FastAPI(title="Fake Hikvision ISAPI")
+supplement_settings = {
+    "supplementLightMode": "close",
+    "mixedLightBrightnessRegulatMode": "auto",
+    "whiteLightBrightness": "37",
+    "irLightBrightness": "88",
+    "nightVisionLevel": "4",
+}
 
 
 def not_supported() -> Response:
@@ -103,13 +111,31 @@ async def system_status() -> dict[str, str]:
 
 
 @app.get("/ISAPI/Image/channels/{channel}/supplementLight")
-async def get_supplement_light(channel: int) -> dict[str, str | int]:
-    return {"channel": channel, "supplementLightMode": "close"}
+async def get_supplement_light(channel: int) -> Response:
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<SupplementLight xmlns="http://www.hikvision.com/ver20/XMLSchema" version="2.0">'
+        f"<supplementLightMode>{supplement_settings['supplementLightMode']}</supplementLightMode>"
+        f"<mixedLightBrightnessRegulatMode>{supplement_settings['mixedLightBrightnessRegulatMode']}</mixedLightBrightnessRegulatMode>"
+        f"<whiteLightBrightness>{supplement_settings['whiteLightBrightness']}</whiteLightBrightness>"
+        f"<irLightBrightness>{supplement_settings['irLightBrightness']}</irLightBrightness>"
+        f"<nightVisionLevel>{supplement_settings['nightVisionLevel']}</nightVisionLevel>"
+        "</SupplementLight>"
+    )
+    return PlainTextResponse(xml, media_type="application/xml")
 
 
 @app.put("/ISAPI/Image/channels/{channel}/supplementLight")
 async def put_supplement_light(channel: int, request: Request) -> Response:
     body = await request.body()
+    try:
+        root = ElementTree.fromstring(body)
+        for element in root.iter():
+            name = element.tag.rsplit("}", 1)[-1]
+            if name in supplement_settings and element.text is not None:
+                supplement_settings[name] = element.text.strip()
+    except Exception:
+        pass
     fake.requests.append(
         {"channel": str(channel), "method": "PUT", "body": body.decode("utf-8")}
     )

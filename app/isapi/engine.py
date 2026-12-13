@@ -6,6 +6,7 @@ from typing import Any
 
 import httpx
 from defusedxml import ElementTree
+import xml.etree.ElementTree as StdElementTree
 
 from app.store.repository import ConfigRepository
 
@@ -22,6 +23,7 @@ class IsapiResult:
     ok: bool
     status_code: int | None
     message: str
+    response_body: bytes | None = None
 
 
 def render_channel(template: str, channel: int) -> str:
@@ -46,15 +48,48 @@ def extract_status_string(body: bytes) -> str | None:
     return None
 
 
+def desired_supplement_mode(payload: str | None) -> str | None:
+    if payload is None:
+        return None
+    try:
+        root = ElementTree.fromstring(payload)
+    except Exception:
+        return None
+    for element in root.iter():
+        if element.tag.rsplit("}", 1)[-1] == "supplementLightMode":
+            return element.text.strip() if element.text else None
+    return None
+
+
+def merge_supplement_mode(existing: bytes, desired_mode: str) -> str:
+    root = ElementTree.fromstring(existing)
+    mode_element = None
+    for element in root.iter():
+        if element.tag.rsplit("}", 1)[-1] == "supplementLightMode":
+            mode_element = element
+            break
+    if mode_element is None:
+        mode_element = StdElementTree.SubElement(
+            root,
+            "{http://www.hikvision.com/ver20/XMLSchema}supplementLightMode",
+        )
+    mode_element.text = desired_mode
+    StdElementTree.register_namespace("", "http://www.hikvision.com/ver20/XMLSchema")
+    xml = StdElementTree.tostring(root, encoding="utf-8", xml_declaration=True)
+    return xml.decode("utf-8")
+
+
 class IsapiActionEngine:
     def __init__(
         self,
         repository: ConfigRepository,
         *,
         transport: httpx.AsyncBaseTransport | None = None,
+        event_bus: Any | None = None,
     ) -> None:
         self.repository = repository
         self.transport = transport
+        self.event_bus = event_bus
         self._locks: dict[str, asyncio.Lock] = {}
 
     def _lock(self, username: str) -> asyncio.Lock:
@@ -74,6 +109,9 @@ class IsapiActionEngine:
         self,
         username: str,
         token: str,
+        *,
+        source: str = "onvif",
+        correlation_id: str | None = None,
     ) -> IsapiResult:
         camera = await self.repository.get_camera_for_internal_use(username)
         if camera is None:
@@ -89,7 +127,54 @@ class IsapiActionEngine:
             if payload is not None:
                 payload = render_channel(payload, camera.get("channel", 1))
             method = action["http_method"]
-        return await self._request(camera, username, method, path, payload, movement=False)
+            desired_mode = desired_supplement_mode(payload)
+            if (
+                method == "PUT"
+                and path.endswith("/supplementLight")
+                and desired_mode is not None
+            ):
+                existing = await self._request(
+                    camera,
+                    username,
+                    "GET",
+                    path,
+                    None,
+                    movement=False,
+                    source=source,
+                    correlation_id=correlation_id,
+                )
+                if not existing.ok:
+                    if existing.status_code in {401, 403}:
+                        return existing
+                    return IsapiResult(
+                        False,
+                        existing.status_code,
+                        f"could not read existing SupplementLight settings: {existing.message}",
+                    )
+                if existing.response_body is None:
+                    return IsapiResult(
+                        False,
+                        existing.status_code,
+                        "could not read existing SupplementLight settings: empty response",
+                    )
+                try:
+                    payload = merge_supplement_mode(existing.response_body, desired_mode)
+                except Exception as exc:
+                    return IsapiResult(
+                        False,
+                        existing.status_code,
+                        f"could not merge existing SupplementLight settings: {type(exc).__name__}",
+                    )
+        return await self._request(
+            camera,
+            username,
+            method,
+            path,
+            payload,
+            movement=False,
+            source=source,
+            correlation_id=correlation_id,
+        )
 
     async def _request(
         self,
@@ -100,8 +185,11 @@ class IsapiActionEngine:
         payload: str | None,
         *,
         movement: bool,
+        source: str = "onvif",
+        correlation_id: str | None = None,
     ) -> IsapiResult:
         async with self._lock(username):
+            started = time.monotonic()
             timeout = float(camera.get("timeout_seconds", 5.0))
             base_url = self._base_url(camera)
             auth = httpx.DigestAuth(camera["real_user"], camera["real_pass"])
@@ -134,6 +222,22 @@ class IsapiActionEngine:
                     except httpx.HTTPError as exc:
                         return IsapiResult(False, None, f"camera request failed: {type(exc).__name__}")
                     else:
+                        latency_ms = int((time.monotonic() - started) * 1000)
+                        if self.event_bus is not None:
+                            self.event_bus.emit(
+                                kind="isapi",
+                                source=source,
+                                correlation_id=correlation_id,
+                                username=username,
+                                camera_name=camera.get("name"),
+                                method=method,
+                                path=path,
+                                status_code=response.status_code,
+                                latency_ms=latency_ms,
+                                message="camera command succeeded" if 200 <= response.status_code < 300 else None,
+                                request_snippet=(payload[:512] if payload else None),
+                                response_snippet=(response.text[:512] if response.text else None),
+                            )
                         if response.status_code in {401, 403}:
                             return IsapiResult(
                                 False,
@@ -163,7 +267,12 @@ class IsapiActionEngine:
                                     response.status_code,
                                     "camera reported PTZ/ISAPI not supported",
                                 )
-                            return IsapiResult(True, response.status_code, "camera command succeeded")
+                            return IsapiResult(
+                                True,
+                                response.status_code,
+                                "camera command succeeded",
+                                response.content,
+                            )
                         else:
                             status_string = extract_status_string(response.content)
                             if response.status_code == 404 and status_string and status_string.lower() in {"notsupport", "unsupported"}:
@@ -188,6 +297,9 @@ class IsapiActionEngine:
         pan: float,
         tilt: float,
         zoom: float,
+        *,
+        source: str = "onvif",
+        correlation_id: str | None = None,
     ) -> IsapiResult:
         camera = await self.repository.get_camera_for_internal_use(username)
         if camera is None:
@@ -209,7 +321,22 @@ class IsapiActionEngine:
             path,
             payload,
             movement=True,
+            source=source,
+            correlation_id=correlation_id,
         )
 
-    async def stop(self, username: str) -> IsapiResult:
-        return await self.continuous_move(username, 0.0, 0.0, 0.0)
+    async def stop(
+        self,
+        username: str,
+        *,
+        source: str = "onvif",
+        correlation_id: str | None = None,
+    ) -> IsapiResult:
+        return await self.continuous_move(
+            username,
+            0.0,
+            0.0,
+            0.0,
+            source=source,
+            correlation_id=correlation_id,
+        )

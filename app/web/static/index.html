@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hikvision ONVIF-to-ISAPI Bridge</title>
+  <link rel="stylesheet" href="/ui/style.css">
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">IR</div>
+        <div>
+          <span class="eyebrow">LOCAL CAMERA TOOLKIT</span>
+          <h1>ONVIF IR Bridge</h1>
+          <p>Translate Frigate ONVIF presets into Hikvision ISAPI actions</p>
+          <p>e.g toggle IR lights for cameras inside swiftlet house</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="how-it-works" type="button">How it works</button>
+        <button id="add-camera" type="button">Add camera</button>
+      </div>
+    </header>
+    <section class="camera-section">
+      <div class="section-heading">
+        <span>CAMERA TOOLKIT</span>
+        <strong id="camera-count">0 cameras</strong>
+      </div>
+      <section id="camera-list" aria-live="polite"></section>
+    </section>
+    <section class="action-section">
+      <div class="section-heading">
+        <span>SUPPORTED ACTIONS</span>
+        <strong>Code-defined</strong>
+      </div>
+      <div class="supported-actions">
+        <div class="supported-action">
+          <div><strong>98</strong><span>IR ON</span></div>
+          <p>GET current <code>SupplementLight</code>, change only <code>supplementLightMode</code> to <code>irLight</code>, then PUT.</p>
+        </div>
+        <div class="supported-action">
+          <div><strong>99</strong><span>IR OFF</span></div>
+          <p>GET current <code>SupplementLight</code>, change only <code>supplementLightMode</code> to <code>close</code>, then PUT.</p>
+        </div>
+      </div>
+    </section>
+    <noscript>Dynamic camera actions require JavaScript.</noscript>
+    <section class="log-section">
+      <div class="log-toolbar">
+        <h2>Translation log</h2>
+        <label><input id="log-pause" type="checkbox"> Pause</label>
+        <label>Camera <select id="log-camera"><option value="">All</option></select></label>
+        <label>Source <select id="log-source"><option value="">All</option><option value="frigate">Frigate</option><option value="ui">UI</option></select></label>
+        <label><input id="hide-noisy" type="checkbox"> Hide date-time</label>
+        <button id="clear-log" type="button">Clear view</button>
+      </div>
+      <div id="event-log" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <dialog id="camera-dialog">
+    <form id="camera-form">
+      <h2 id="camera-dialog-title">Add camera</h2>
+      <input type="hidden" name="original_username">
+      <label>
+        Virtual Username
+        <input name="username" required autocomplete="off">
+        <small>Routing key used to match Frigate's <code>user</code> value to this real camera.</small>
+      </label>
+      <label>
+        Virtual Password (optional)
+        <input name="onvif_pass" type="password" autocomplete="new-password" placeholder="Blank = route by username only">
+        <small>Frigate's ONVIF password. Leave blank to authenticate only with the virtual username.</small>
+      </label>
+      <label>
+        Camera Name
+        <input name="name" required>
+        <small>Display name in the bridge UI. It is not used for ONVIF routing; the virtual username is the key.</small>
+      </label>
+      <label>
+        Real IP
+        <input name="ip" required>
+        <small>IP address or hostname of the real camera used for Hikvision ISAPI calls.</small>
+      </label>
+      <label>
+        Port
+        <input name="port" type="number" value="80" min="1" max="65535">
+        <small>Hikvision HTTP/HTTPS port on the real camera.</small>
+      </label>
+      <label>
+        Real Username
+        <input name="real_user" required autocomplete="off">
+        <small>Camera ISAPI login username used for HTTP Digest authentication.</small>
+      </label>
+      <label>
+        Real Password
+        <input name="real_pass" type="password" autocomplete="new-password" placeholder="Leave blank to keep">
+        <small>Camera ISAPI login password. Never entered as the Frigate virtual ONVIF password.</small>
+      </label>
+      <label>
+        Channel
+        <input name="channel" type="number" value="1" min="1">
+        <small>ISAPI channel number substituted for <code>{channel}</code> in action paths and XML.</small>
+      </label>
+      <div class="actions">
+        <button type="button" id="cancel-camera">Cancel</button>
+        <button type="submit">Save</button>
+      </div>
+      <p id="camera-error" class="error" role="alert"></p>
+    </form>
+  </dialog>
+  <dialog id="how-dialog" class="how-dialog">
+    <div class="how-header">
+      <div>
+        <span class="eyebrow">SYSTEM FLOW</span>
+        <h2>How this bridge works</h2>
+      </div>
+      <button type="button" id="close-how" aria-label="Close">Close</button>
+    </div>
+    <p class="how-summary">
+      The bridge makes Frigate believe it is talking to a normal ONVIF/PTZ camera, then translates supported commands into Hikvision ISAPI HTTP calls.
+    </p>
+    <div class="flow-diagram" aria-label="Frigate to Hikvision bridge flow">
+      <article>
+        <span class="flow-number">1</span>
+        <strong>Frigate</strong>
+        <p>Sends an ONVIF SOAP request using <code>host</code>, <code>port</code>, and the virtual <code>user</code>.</p>
+      </article>
+      <div class="flow-arrow" aria-hidden="true">→</div>
+      <article>
+        <span class="flow-number">2</span>
+        <strong>Bridge routing</strong>
+        <p>ONVIF parser reads the WS-Security username and maps it to a camera in <code>data/config.json</code>.</p>
+      </article>
+      <div class="flow-arrow" aria-hidden="true">→</div>
+      <article>
+        <span class="flow-number">3</span>
+        <strong>Action engine</strong>
+        <p>Preset <code>98</code> or <code>99</code> becomes an ISAPI <code>GET</code>, then a mode-only <code>PUT</code>.</p>
+      </article>
+      <div class="flow-arrow" aria-hidden="true">→</div>
+      <article>
+        <span class="flow-number">4</span>
+        <strong>Hikvision camera</strong>
+        <p>Digest auth reaches the real IP, port, channel, and SupplementLight endpoint.</p>
+      </article>
+    </div>
+    <div class="flow-example">
+      <span>IR preset example</span>
+      <code>Frigate GotoPreset(98)</code>
+      <strong>→</strong>
+      <code>GET /ISAPI/Image/channels/1/supplementLight</code>
+      <strong>→</strong>
+      <code>PUT only supplementLightMode = irLight</code>
+    </div>
+    <div class="maintenance-grid">
+      <section>
+        <h3>When coming back later</h3>
+        <ul>
+          <li>Add or edit real cameras in this UI; virtual usernames route each camera.</li>
+          <li>IR ON and IR OFF are deliberately code-defined presets <code>98</code> and <code>99</code>.</li>
+          <li>Other camera settings are preserved by the read-modify-write logic.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Key files</h3>
+        <ul>
+          <li><code>app/onvif/routes.py</code> — SOAP discovery and GotoPreset routing</li>
+          <li><code>app/isapi/engine.py</code> — ISAPI Digest calls and read-modify-write</li>
+          <li><code>app/store/repository.py</code> — JSON config and seeded actions</li>
+          <li><code>app/web/static/</code> — this plain HTML/CSS/JavaScript UI</li>
+        </ul>
+      </section>
+    </div>
+  </dialog>
+  <script src="/ui/app.js"></script>
+</body>
+</html>

@@ -77,6 +77,8 @@ def validate_ws_password(
     soap: SoapRequest,
     configured_password: str,
 ) -> bool:
+    # An empty virtual password deliberately enables username-only routing.
+    # The username is still checked against the JSON camera key.
     if not configured_password:
         return soap.username is not None
     if soap.password is None:

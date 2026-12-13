@@ -10,13 +10,24 @@ from app.settings import get_settings
 from app.store.repository import ConfigCorruptionError
 from app.isapi.engine import IsapiActionEngine
 from app.isapi.autostop import AutoStopRegistry
+from app.events.bus import EventBus
+from app.status.tracker import StatusTracker
+from app.api.visibility import router as visibility_router
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         app.state.config_repository = get_repository()
-        app.state.isapi_engine = IsapiActionEngine(app.state.config_repository)
+        settings = get_settings()
+        app.state.event_bus = EventBus(settings.log_buffer_size)
+        app.state.status_tracker = StatusTracker(app.state.config_repository)
+        app.state.isapi_engine = IsapiActionEngine(
+            app.state.config_repository,
+            event_bus=app.state.event_bus,
+        )
         app.state.auto_stop = AutoStopRegistry(app.state.isapi_engine.stop)
     except ConfigCorruptionError as exc:
         raise RuntimeError(str(exc)) from exc
@@ -30,6 +41,10 @@ app = FastAPI(
 )
 app.include_router(config_router)
 app.include_router(onvif_router)
+app.include_router(visibility_router)
+
+static_dir = Path(__file__).resolve().parent / "web" / "static"
+app.mount("/ui", StaticFiles(directory=static_dir, html=True), name="ui")
 
 
 @app.get("/", include_in_schema=False)
@@ -44,8 +59,3 @@ async def health() -> dict[str, str]:
         "status": "ok",
         "mode": "fake-camera" if settings.fake_camera_url else "standalone",
     }
-
-
-@app.get("/ui/")
-async def ui() -> dict[str, str]:
-    return {"status": "Stage 0 scaffold"}

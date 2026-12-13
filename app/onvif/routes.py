@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from html import escape
 from typing import Any
+import uuid
 
 from fastapi import APIRouter, Request, Response
 from defusedxml import ElementTree
@@ -26,27 +27,79 @@ def base_url(request: Request) -> str:
 async def authenticate(
     request: Request,
     repository: JsonConfigRepository,
-) -> tuple[Any | None, str | None, Any | None]:
+) -> tuple[Any | None, str | None, Any | None, str]:
+    correlation_id = str(uuid.uuid4())
     raw = await request.body()
     if len(raw) > MAX_SOAP_BYTES:
-        return None, "SOAP body exceeds 2 MiB", None
+        return None, "SOAP body exceeds 2 MiB", None, correlation_id
     soap, parse_error = parse_soap(raw)
     if parse_error:
-        return None, parse_error, None
+        return None, parse_error, None, correlation_id
     if soap is None:
-        return None, "invalid SOAP request", None
+        return None, "invalid SOAP request", None, correlation_id
     if soap.operation == "GetSystemDateAndTime":
-        return {}, None, soap
+        from app.main import app
+        event_bus = getattr(app.state, "event_bus", None)
+        status_tracker = getattr(app.state, "status_tracker", None)
+        if event_bus is not None:
+            event_bus.emit(
+                kind="soap",
+                source="frigate",
+                correlation_id=correlation_id,
+                soap_action=soap.operation,
+                auth_result="allowlisted",
+            )
+        if status_tracker is not None:
+            status_tracker.mark_seen("allowlisted", None, soap.operation)
+        return {}, None, soap, correlation_id
     if not soap.username:
-        return None, "NotAuthorized: missing WS-Security Username", None
+        return None, "NotAuthorized: missing WS-Security Username", None, correlation_id
     camera = await repository.get_camera_for_internal_use(soap.username)
     if camera is None:
-        return None, "NotAuthorized: unknown ONVIF user", None
+        from app.main import app
+        event_bus = getattr(app.state, "event_bus", None)
+        if event_bus is not None:
+            event_bus.emit(
+                kind="soap",
+                source="frigate",
+                correlation_id=correlation_id,
+                username=soap.username,
+                soap_action=soap.operation,
+                auth_result="unknown_user",
+            )
+        return None, "NotAuthorized: unknown ONVIF user", None, correlation_id
     configured = camera.get("onvif_pass", "")
     if not validate_ws_password(soap, configured):
-        return None, "NotAuthorized: invalid password", None
+        from app.main import app
+        event_bus = getattr(app.state, "event_bus", None)
+        if event_bus is not None:
+            event_bus.emit(
+                kind="soap",
+                source="frigate",
+                correlation_id=correlation_id,
+                username=soap.username,
+                camera_name=camera.get("name"),
+                soap_action=soap.operation,
+                auth_result="bad_password",
+            )
+        return None, "NotAuthorized: invalid password", None, correlation_id
     camera["_virtual_username"] = soap.username
-    return camera, None, soap
+    from app.main import app
+    event_bus = getattr(app.state, "event_bus", None)
+    status_tracker = getattr(app.state, "status_tracker", None)
+    if event_bus is not None:
+        event_bus.emit(
+            kind="soap",
+            source="frigate",
+            correlation_id=correlation_id,
+            username=soap.username,
+            camera_name=camera.get("name"),
+            soap_action=soap.operation,
+            auth_result="authorized",
+        )
+    if status_tracker is not None:
+        status_tracker.mark_seen(soap.username, camera.get("name"), soap.operation)
+    return camera, None, soap, correlation_id
 
 
 def soap_response(
@@ -110,7 +163,7 @@ async def device_service(request: Request) -> Response:
     from app.main import app
 
     repository: JsonConfigRepository = app.state.config_repository
-    camera, error, soap = await authenticate(request, repository)
+    camera, error, soap, correlation_id = await authenticate(request, repository)
     if error:
         return fault_response(error)
     assert soap is not None
@@ -146,7 +199,7 @@ async def media_service(request: Request) -> Response:
     from app.main import app
 
     repository: JsonConfigRepository = app.state.config_repository
-    camera, error, soap = await authenticate(request, repository)
+    camera, error, soap, correlation_id = await authenticate(request, repository)
     if error:
         return fault_response(error)
     assert camera is not None
@@ -157,7 +210,17 @@ async def media_service(request: Request) -> Response:
         body = f'''<trt:GetProfilesResponse><trt:Profiles token="Profile_1" fixed="true">
 <tt:Name>MainStream</tt:Name>
 <tt:VideoSourceConfiguration token="VSrc_1"><tt:Name>MainVideoSource</tt:Name><tt:UseCount>1</tt:UseCount><tt:SourceToken>VideoSource_1</tt:SourceToken><tt:Bounds x="0" y="0" width="1920" height="1080"/></tt:VideoSourceConfiguration>
-<tt:PTZConfiguration token="PTZCfg_1"><tt:Name>IRPresetPTZ</tt:Name><tt:UseCount>1</tt:UseCount><tt:NodeToken>PTZNode_1</tt:NodeToken></tt:PTZConfiguration>
+<tt:VideoEncoderConfiguration token="VEnc_1"><tt:Name>MainVideo</tt:Name><tt:UseCount>1</tt:UseCount><tt:Encoding>H264</tt:Encoding><tt:Resolution><tt:Width>1920</tt:Width><tt:Height>1080</tt:Height></tt:Resolution><tt:Quality>4</tt:Quality><tt:RateControl><tt:FrameRateLimit>20</tt:FrameRateLimit><tt:EncodingInterval>1</tt:EncodingInterval><tt:BitrateLimit>4096</tt:BitrateLimit></tt:RateControl></tt:VideoEncoderConfiguration>
+<tt:PTZConfiguration token="PTZCfg_1"><tt:Name>IRPresetPTZ</tt:Name><tt:UseCount>1</tt:UseCount><tt:NodeToken>PTZNode_1</tt:NodeToken>
+<tt:DefaultAbsolutePantTiltPositionSpace>http://www.onvif.org/ver10/tptz/PanTiltSpaces/PositionGenericSpace</tt:DefaultAbsolutePantTiltPositionSpace>
+<tt:DefaultAbsoluteZoomPositionSpace>http://www.onvif.org/ver10/tptz/ZoomSpaces/PositionGenericSpace</tt:DefaultAbsoluteZoomPositionSpace>
+<tt:DefaultRelativePanTiltTranslationSpace>http://www.onvif.org/ver10/tptz/PanTiltSpaces/TranslationGenericSpace</tt:DefaultRelativePanTiltTranslationSpace>
+<tt:DefaultRelativeZoomTranslationSpace>http://www.onvif.org/ver10/tptz/ZoomSpaces/TranslationGenericSpace</tt:DefaultRelativeZoomTranslationSpace>
+<tt:DefaultContinuousPanTiltVelocitySpace>http://www.onvif.org/ver10/tptz/PanTiltSpaces/VelocityGenericSpace</tt:DefaultContinuousPanTiltVelocitySpace>
+<tt:DefaultContinuousZoomVelocitySpace>http://www.onvif.org/ver10/tptz/ZoomSpaces/VelocityGenericSpace</tt:DefaultContinuousZoomVelocitySpace>
+<tt:DefaultPTZSpeed><tt:PanTilt x="0.5" y="0.5" space="http://www.onvif.org/ver10/tptz/PanTiltSpaces/GenericSpeedSpace"/><tt:Zoom x="0.5" space="http://www.onvif.org/ver10/tptz/ZoomSpaces/GenericSpeedSpace"/></tt:DefaultPTZSpeed>
+<tt:DefaultPTZTimeout>PT5S</tt:DefaultPTZTimeout>
+</tt:PTZConfiguration>
 </trt:Profiles></trt:GetProfilesResponse>'''
     elif soap.operation == "GetStreamUri":
         uri = f"rtsp://{escape(str(camera['ip']))}:554/Streaming/Channels/101"
@@ -172,7 +235,7 @@ async def ptz_service(request: Request) -> Response:
     from app.main import app
 
     repository: JsonConfigRepository = app.state.config_repository
-    camera, error, soap = await authenticate(request, repository)
+    camera, error, soap, correlation_id = await authenticate(request, repository)
     if error:
         return fault_response(error)
     assert camera is not None
@@ -224,6 +287,8 @@ async def ptz_service(request: Request) -> Response:
         result = await app.state.isapi_engine.execute_action(
             camera["_virtual_username"],
             token,
+            source="frigate",
+            correlation_id=correlation_id,
         )
         if not result.ok:
             return fault_response(result.message)
@@ -243,6 +308,8 @@ async def ptz_service(request: Request) -> Response:
             pan,
             tilt,
             zoom,
+            source="frigate",
+            correlation_id=correlation_id,
         )
         if not result.ok:
             return fault_response(result.message)
@@ -250,7 +317,11 @@ async def ptz_service(request: Request) -> Response:
         body = "<tptz:ContinuousMoveResponse />"
     elif soap.operation == "Stop":
         app.state.auto_stop.cancel(camera["_virtual_username"])
-        result = await app.state.isapi_engine.stop(camera["_virtual_username"])
+        result = await app.state.isapi_engine.stop(
+            camera["_virtual_username"],
+            source="frigate",
+            correlation_id=correlation_id,
+        )
         if not result.ok:
             return fault_response(result.message)
         body = "<tptz:StopResponse />"

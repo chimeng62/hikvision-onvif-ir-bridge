@@ -52,3 +52,10 @@ py -m uvicorn tests.fake_camera.fake_camera:app --host 127.0.0.1 --port 8010
 
 The fake camera generates runtime-only Digest credentials; no credential values
 are stored in the repository.
+
+## Frigate testing
+
+Use [the staged Frigate test script](docs/FRIGATE_TEST.md). Do not copy a real
+camera password or virtual ONVIF password into source, fixtures, logs, or this
+repository. Add the camera through the Web UI or REST API before configuring
+Frigate.

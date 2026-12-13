@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     data_dir: str = "data"
     advertised_host: str | None = None
     fake_camera_url: str | None = None
+    log_buffer_size: int = Field(default=500, ge=50, le=10000)
 
 
 @lru_cache

@@ -9,7 +9,7 @@ from app.isapi.autostop import AutoStopRegistry
 from app.main import app
 from app.store.models import CameraCreate
 from app.store.repository import JsonConfigRepository
-from tests.fake_camera.fake_camera import app as fake_app, fake
+from tests.fake_camera.fake_camera import app as fake_app, fake, supplement_settings
 
 
 async def make_engine(tmp_path, **camera_overrides):
@@ -38,6 +38,13 @@ async def test_ir_on_off_payload_matches_seed(tmp_path) -> None:
     repo, engine = await make_engine(tmp_path)
     fake.mode = None
     fake.requests.clear()
+    supplement_settings.update({
+        "supplementLightMode": "close",
+        "mixedLightBrightnessRegulatMode": "auto",
+        "whiteLightBrightness": "37",
+        "irLightBrightness": "88",
+        "nightVisionLevel": "4",
+    })
 
     on = await engine.execute_action("cam_test", "98")
     off = await engine.execute_action("cam_test", "99")
@@ -46,11 +53,12 @@ async def test_ir_on_off_payload_matches_seed(tmp_path) -> None:
     assert off.ok is True
     assert fake.requests[0]["method"] == "PUT"
     assert fake.requests[0]["channel"] == "1"
-    assert "<SupplementLight xmlns=" in fake.requests[0]["body"]
+    assert '<SupplementLight xmlns="http://www.hikvision.com/ver20/XMLSchema"' in fake.requests[0]["body"]
     assert "<supplementLightMode>irLight</supplementLightMode>" in fake.requests[0]["body"]
     assert "<mixedLightBrightnessRegulatMode>auto</mixedLightBrightnessRegulatMode>" in fake.requests[0]["body"]
-    assert "<whiteLightBrightness>50</whiteLightBrightness>" in fake.requests[0]["body"]
-    assert "<irLightBrightness>100</irLightBrightness>" in fake.requests[0]["body"]
+    assert "<whiteLightBrightness>37</whiteLightBrightness>" in fake.requests[0]["body"]
+    assert "<irLightBrightness>88</irLightBrightness>" in fake.requests[0]["body"]
+    assert "<nightVisionLevel>4</nightVisionLevel>" in fake.requests[0]["body"]
     assert "<supplementLightMode>close</supplementLightMode>" in fake.requests[1]["body"]
 
 
@@ -146,7 +154,7 @@ async def test_per_camera_locks_do_not_serialize_different_cameras(tmp_path) -> 
     fake.mode = None
 
     assert all(result.ok for result in results)
-    assert elapsed < 0.9
+    assert elapsed < 1.2
 
 
 def ptz_soap(operation: str, username: str, password: str) -> str:

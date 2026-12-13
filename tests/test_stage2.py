@@ -113,6 +113,9 @@ async def test_digest_auth_routes_two_cameras_and_presets(tmp_path: Path) -> Non
 
     assert front_profiles.status_code == 200
     assert b"Profile_1" in front_profiles.content
+    assert b"VSrc_1" in front_profiles.content
+    assert b"VEnc_1" in front_profiles.content
+    assert b"PTZCfg_1" in front_profiles.content
     assert back_presets.status_code == 200
     assert b'token="98"' in back_presets.content
     assert b'token="99"' not in back_presets.content
@@ -175,3 +178,23 @@ async def test_password_text_and_unauthenticated_date_time(tmp_path: Path) -> No
     assert date.status_code == 200
     root = ElementTree.fromstring(date.content)
     assert any(element.tag.rsplit("}", 1)[-1] == "UTCDateTime" for element in root.iter())
+
+
+@pytest.mark.asyncio
+async def test_empty_virtual_password_routes_by_username(tmp_path: Path) -> None:
+    repo = await configure_repository(tmp_path)
+    repo._data["cameras"]["cam_front"]["onvif_pass"] = ""
+    transport = httpx.ASGITransport(app=app)
+    app.state.config_repository = repo
+    app.dependency_overrides[get_repository] = lambda: repo
+    async with httpx.AsyncClient(
+        transport=transport,
+        base_url="http://bridge.local:8000",
+    ) as client:
+        response = await client.post(
+            "/onvif/media_service",
+            content=text_soap("GetProfiles", "cam_front", "any-password"),
+        )
+
+    app.dependency_overrides.pop(get_repository, None)
+    assert response.status_code == 200

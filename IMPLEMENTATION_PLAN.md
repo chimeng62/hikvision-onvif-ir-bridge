@@ -357,10 +357,10 @@ Do these only after Stage 10, one at a time, each behind its own tests.
 - [x] Stage 2: ONVIF SOAP core, auth, routing
 - [x] Stage 3: ISAPI client and action engine
 - [x] Stage 4: Standard PTZ translation
-- [ ] Stage 5: Event bus, translation log, status (backend)
-- [ ] Stage 6: Web UI shell and camera management
-- [ ] Stage 7: Custom action builder, quick triggers, PTZ pad
-- [ ] Stage 8: Status indicators and live log (UI)
+- [x] Stage 5: Event bus, translation log, status (backend)
+- [x] Stage 6: Web UI shell and camera management
+- [x] Stage 7: Custom action builder, quick triggers, PTZ pad
+- [x] Stage 8: Status indicators and live log (UI)
 - [ ] Stage 9: Hardening and security
 - [ ] Stage 10: Packaging, deployment, documentation
 - [ ] Stage 11: Optional enhancements
@@ -388,6 +388,16 @@ Verified with `py -m pytest`: 16 tests passed.
 action-first preset routing, real preset fallback, per-camera locking, capped
 retries, ISAPI fault mapping, ContinuousMove/Stop scaling, PTZ discovery
 responses, and auto-stop. Verified with `py -m pytest`: 23 tests passed.
+
+**2026-12-13 - Stage 5 / 6:** Added the bounded redacted event bus, SSE/history
+endpoints, Frigate-last-seen and reachability tracking, and a responsive plain
+HTML/CSS/JavaScript camera management UI. Verified with `py -m pytest`: 26 tests
+passed.
+
+**2026-12-13 - Stage 7 / 8:** Added dynamic custom-action management, IR preset
+reset, quick-trigger buttons, press-and-hold PTZ controls, status badges,
+Frigate-last-seen display, SSE live log, history, filters, pause, and clear
+controls. Verified with `py -m pytest`: 29 tests passed.
 
 **2026-12-13 - Stage 2:** Added hardened SOAP parsing, WS-Security digest/text
 authentication, per-camera routing, device/media/PTZ discovery responses,
