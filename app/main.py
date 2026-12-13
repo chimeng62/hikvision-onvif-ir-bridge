@@ -8,12 +8,16 @@ from app.api.config import get_repository, router as config_router
 from app.onvif.routes import router as onvif_router
 from app.settings import get_settings
 from app.store.repository import ConfigCorruptionError
+from app.isapi.engine import IsapiActionEngine
+from app.isapi.autostop import AutoStopRegistry
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         app.state.config_repository = get_repository()
+        app.state.isapi_engine = IsapiActionEngine(app.state.config_repository)
+        app.state.auto_stop = AutoStopRegistry(app.state.isapi_engine.stop)
     except ConfigCorruptionError as exc:
         raise RuntimeError(str(exc)) from exc
     yield

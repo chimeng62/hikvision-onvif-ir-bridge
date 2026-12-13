@@ -147,3 +147,24 @@ async def delete_action(
     token = validate_token(token)
     if not await repo.delete_action(token):
         raise HTTPException(status_code=404, detail="custom action not found")
+
+
+@router.post("/cameras/{username}/actions/{token}/test")
+async def test_camera_action(
+    username: str,
+    token: str,
+    repo: JsonConfigRepository = Depends(get_repository),
+) -> dict:
+    from app.main import app
+
+    username = validate_username(username)
+    token = validate_token(token)
+    engine = app.state.isapi_engine
+    result = await engine.execute_action(username, token)
+    if not result.ok:
+        raise HTTPException(status_code=502, detail=result.message)
+    return {
+        "ok": True,
+        "status_code": result.status_code,
+        "message": result.message,
+    }

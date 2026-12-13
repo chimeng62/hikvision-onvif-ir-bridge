@@ -81,8 +81,6 @@ async def isapi_middleware(
     if mode == "timeout":
         await asyncio.sleep(2)
         return PlainTextResponse("timeout", status_code=504)
-    if mode == "slow":
-        await asyncio.sleep(0.5)
     if mode == "401":
         return fake.challenge()
     if mode == "500":
@@ -94,6 +92,8 @@ async def isapi_middleware(
         return fake.challenge()
     if not fake.authorize(authorization, request.method):
         return fake.challenge()
+    if mode == "slow":
+        await asyncio.sleep(0.5)
     return await call_next(request)
 
 

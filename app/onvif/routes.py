@@ -3,6 +3,7 @@ from html import escape
 from typing import Any
 
 from fastapi import APIRouter, Request, Response
+from defusedxml import ElementTree
 
 from app.settings import get_settings
 from app.store.repository import JsonConfigRepository
@@ -44,6 +45,7 @@ async def authenticate(
     configured = camera.get("onvif_pass", "")
     if not validate_ws_password(soap, configured):
         return None, "NotAuthorized: invalid password", None
+    camera["_virtual_username"] = soap.username
     return camera, None, soap
 
 
@@ -69,6 +71,38 @@ def soap_response(
 def fault_response(reason: str) -> Response:
     xml, code, media_type = fault(reason)
     return Response(content=xml, status_code=code, media_type=media_type)
+
+
+def soap_values(raw: bytes) -> dict[str, str]:
+    values: dict[str, str] = {}
+    try:
+        root = ElementTree.fromstring(raw)
+    except Exception:
+        return values
+    for element in root.iter():
+        name = element.tag.rsplit("}", 1)[-1]
+        if name in {"PresetToken", "PanTilt", "Zoom", "Timeout"} and element.text:
+            values[name] = element.text.strip()
+        if name in {"PanTilt", "Zoom"}:
+            x = element.attrib.get("x")
+            y = element.attrib.get("y")
+            if x is not None:
+                values[f"{name}_x"] = x
+            if y is not None:
+                values[f"{name}_y"] = y
+    return values
+
+
+def parse_timeout_seconds(value: str | None) -> float:
+    if not value:
+        return 5.0
+    value = value.strip().upper()
+    if value.startswith("PT") and value.endswith("S"):
+        try:
+            return max(0.1, min(30.0, float(value[2:-1])))
+        except ValueError:
+            pass
+    return 5.0
 
 
 @router.api_route("/device_service", methods=["GET", "POST"])
@@ -168,8 +202,58 @@ async def ptz_service(request: Request) -> Response:
 </tt:SupportedPTZSpaces>
 <tt:MaximumNumberOfPresets>100</tt:MaximumNumberOfPresets>
 </tptz:PTZNode></tptz:GetNodesResponse>'''
+    elif soap.operation == "GetStatus":
+        body = '''<tptz:GetStatusResponse><tptz:PTZStatus>
+<tt:Position><tt:PanTilt x="0" y="0"/><tt:Zoom x="0"/></tt:Position>
+<tt:MoveStatus><tt:PanTilt>IDLE</tt:PanTilt><tt:Zoom>IDLE</tt:Zoom></tt:MoveStatus>
+<tt:UtcTime>2026-12-13T00:00:00Z</tt:UtcTime>
+</tptz:PTZStatus></tptz:GetStatusResponse>'''
+    elif soap.operation == "GetConfigurationOptions":
+        body = '''<tptz:GetConfigurationOptionsResponse><tptz:PTZConfigurationOptions>
+<tt:Spaces>
+<tt:ContinuousPanTiltVelocitySpace><tt:URI>http://www.onvif.org/ver10/tptz/PanTiltSpaces/VelocityGenericSpace</tt:URI><tt:XRange><tt:Min>-1</tt:Min><tt:Max>1</tt:Max></tt:XRange><tt:YRange><tt:Min>-1</tt:Min><tt:Max>1</tt:Max></tt:YRange></tt:ContinuousPanTiltVelocitySpace>
+<tt:ContinuousZoomVelocitySpace><tt:URI>http://www.onvif.org/ver10/tptz/ZoomSpaces/VelocityGenericSpace</tt:URI><tt:XRange><tt:Min>-1</tt:Min><tt:Max>1</tt:Max></tt:XRange></tt:ContinuousZoomVelocitySpace>
+</tt:Spaces>
+</tptz:PTZConfigurationOptions></tptz:GetConfigurationOptionsResponse>'''
+    elif soap.operation == "GetServiceCapabilities":
+        body = '<tptz:GetServiceCapabilitiesResponse><tptz:Capabilities EFlip="false" Reverse="false" GetCompatibleConfigurations="false"/></tptz:GetServiceCapabilitiesResponse>'
     elif soap.operation == "GotoPreset":
+        raw = await request.body()
+        values = soap_values(raw)
+        token = values.get("PresetToken", "")
+        result = await app.state.isapi_engine.execute_action(
+            camera["_virtual_username"],
+            token,
+        )
+        if not result.ok:
+            return fault_response(result.message)
         body = "<tptz:GotoPresetResponse />"
+    elif soap.operation == "ContinuousMove":
+        raw = await request.body()
+        values = soap_values(raw)
+        pan = float(values.get("PanTilt_x", "0") or "0")
+        tilt = float(values.get("PanTilt_y", "0") or "0")
+        zoom = float(values.get("Zoom_x", "0") or "0")
+        pan = max(-1.0, min(1.0, pan))
+        tilt = max(-1.0, min(1.0, tilt))
+        zoom = max(-1.0, min(1.0, zoom))
+        timeout = parse_timeout_seconds(values.get("Timeout"))
+        result = await app.state.isapi_engine.continuous_move(
+            camera["_virtual_username"],
+            pan,
+            tilt,
+            zoom,
+        )
+        if not result.ok:
+            return fault_response(result.message)
+        app.state.auto_stop.replace(camera["_virtual_username"], timeout)
+        body = "<tptz:ContinuousMoveResponse />"
+    elif soap.operation == "Stop":
+        app.state.auto_stop.cancel(camera["_virtual_username"])
+        result = await app.state.isapi_engine.stop(camera["_virtual_username"])
+        if not result.ok:
+            return fault_response(result.message)
+        body = "<tptz:StopResponse />"
     else:
         body = f"<tptz:{escape(soap.operation)}Response />"
     return soap_response(body, prefix="tptz", uri="http://www.onvif.org/ver20/ptz/wsdl", soap=soap)

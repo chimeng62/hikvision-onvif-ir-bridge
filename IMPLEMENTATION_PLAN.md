@@ -355,8 +355,8 @@ Do these only after Stage 10, one at a time, each behind its own tests.
 - [x] Stage 0: Scaffold, decisions, test harness
 - [x] Stage 1: Data model, storage, REST CRUD
 - [x] Stage 2: ONVIF SOAP core, auth, routing
-- [ ] Stage 3: ISAPI client and action engine
-- [ ] Stage 4: Standard PTZ translation
+- [x] Stage 3: ISAPI client and action engine
+- [x] Stage 4: Standard PTZ translation
 - [ ] Stage 5: Event bus, translation log, status (backend)
 - [ ] Stage 6: Web UI shell and camera management
 - [ ] Stage 7: Custom action builder, quick triggers, PTZ pad
@@ -379,6 +379,15 @@ remain open because the real camera and Frigate were not available.
 persistence with corrupt-file backups, first-run `98` / `99` seeding, and REST
 CRUD endpoints. Password values are never returned. Verified with
 `py -m pytest`: 13 tests passed.
+
+**2026-12-13 - Stage 2:** Added SOAP parsing, WS-Security routing and
+authentication, discovery responses, preset filtering, and SOAP Fault handling.
+Verified with `py -m pytest`: 16 tests passed.
+
+**2026-12-13 - Stage 3 / 4:** Added async HTTP Digest ISAPI execution, custom
+action-first preset routing, real preset fallback, per-camera locking, capped
+retries, ISAPI fault mapping, ContinuousMove/Stop scaling, PTZ discovery
+responses, and auto-stop. Verified with `py -m pytest`: 23 tests passed.
 
 **2026-12-13 - Stage 2:** Added hardened SOAP parsing, WS-Security digest/text
 authentication, per-camera routing, device/media/PTZ discovery responses,

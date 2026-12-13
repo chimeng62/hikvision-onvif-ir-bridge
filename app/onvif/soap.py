@@ -2,6 +2,7 @@ import base64
 import hashlib
 import hmac
 from dataclasses import dataclass
+from html import escape
 from xml.etree.ElementTree import Element
 
 from defusedxml import ElementTree
@@ -135,6 +136,7 @@ def envelope(
 
 
 def fault(reason: str, subcode: str = "NotAuthorized") -> tuple[str, int, str]:
+    reason = escape(reason)
     xml = f'''<?xml version="1.0" encoding="UTF-8"?>
 <SOAP-ENV:Envelope xmlns:SOAP-ENV="http://www.w3.org/2003/05/soap-envelope">
  <SOAP-ENV:Body>
