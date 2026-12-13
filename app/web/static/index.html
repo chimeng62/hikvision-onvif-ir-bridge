@@ -155,7 +155,7 @@
         </label>
         <div class="form-row-3">
           <label>
-            Real IP
+            IP Addr
             <input name="ip" required placeholder="e.g. 192.168.0.4">
             <small>IP address or hostname of the real camera used for Hikvision ISAPI calls.</small>
           </label>
@@ -172,12 +172,12 @@
         </div>
         <div class="form-section-label">Camera's Web UI Credentials</div>
         <label>
-          Real Username
+          Username
           <input name="real_user" required autocomplete="off" placeholder="e.g. admin">
           <small>Camera ISAPI login username used for HTTP Digest authentication.</small>
         </label>
         <label>
-          Real Password
+          Password
           <input name="real_pass" type="password" autocomplete="new-password" placeholder="Leave blank to keep">
           <small>Camera ISAPI login password. Never entered as the Frigate virtual ONVIF password.</small>
         </label>
@@ -281,6 +281,17 @@
       <code>GET /ISAPI/Image/channels/1/supplementLight</code>
       <strong>→</strong>
       <code>PUT only supplementLightMode = irLight</code>
+    </div>
+    <div class="how-ptz-box">
+      <h3>Why Frigate NVR shows the PTZ menu</h3>
+      <p>
+        Even if your Hikvision camera has no physical pan/tilt/zoom motor, Frigate enables its PTZ preset menu whenever an ONVIF device advertises PTZ support. During startup, this bridge answers Frigate's ONVIF discovery calls with:
+      </p>
+      <ul>
+        <li><code>GetCapabilities</code> &amp; <code>GetServices</code> — advertises the bridge's <code>/onvif/ptz_service</code> endpoint.</li>
+        <li><code>GetProfiles</code> &amp; <code>GetNodes</code> — attaches a virtual <code>PTZConfiguration</code> and node to <code>Profile_1</code>.</li>
+        <li><code>GetPresets</code> — returns presets <code>98</code> (<code>IR ON</code>) and <code>99</code> (<code>IR OFF</code>), which Frigate displays in its PTZ preset dropdown.</li>
+      </ul>
     </div>
     <div class="maintenance-grid">
       <section>

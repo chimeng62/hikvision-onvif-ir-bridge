@@ -3,8 +3,22 @@ from datetime import datetime, timezone
 from typing import Any
 
 import httpx
+from defusedxml import ElementTree
 
 from app.store.repository import JsonConfigRepository
+
+
+def _parse_supplement_mode(body: bytes) -> str | None:
+    if not body:
+        return None
+    try:
+        root = ElementTree.fromstring(body)
+    except Exception:
+        return None
+    for element in root.iter():
+        if element.tag.rsplit("}", 1)[-1] == "supplementLightMode":
+            return element.text.strip() if element.text else None
+    return None
 
 
 class StatusTracker:
@@ -17,6 +31,15 @@ class StatusTracker:
         self.transport = transport
         self.last_seen: dict[str, dict[str, Any]] = {}
         self.reachability: dict[str, dict[str, Any]] = {}
+        self.ir_states: dict[str, str] = {}
+
+    def set_ir_state(self, username: str, mode: str | None) -> None:
+        if mode == "irLight":
+            self.ir_states[username] = "on"
+        elif mode == "close":
+            self.ir_states[username] = "off"
+        else:
+            self.ir_states[username] = "unknown"
 
     def mark_seen(self, username: str, camera_name: str | None, action: str) -> None:
         self.last_seen[username] = {
@@ -42,6 +65,14 @@ class StatusTracker:
                 client_kwargs["transport"] = self.transport
             async with httpx.AsyncClient(**client_kwargs) as client:
                 response = await client.get("/ISAPI/System/status")
+                if response.status_code not in {401, 403, 504}:
+                    channel = camera.get("channel", 1)
+                    try:
+                        light_resp = await client.get(f"/ISAPI/Image/channels/{channel}/supplementLight")
+                        if 200 <= light_resp.status_code < 300:
+                            self.set_ir_state(username, _parse_supplement_mode(light_resp.content))
+                    except httpx.HTTPError:
+                        pass
         except httpx.TimeoutException:
             state = {"state": "unreachable", "message": "request timed out"}
         except httpx.ConnectError:

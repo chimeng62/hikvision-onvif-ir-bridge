@@ -28,6 +28,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.isapi_engine = IsapiActionEngine(
             app.state.config_repository,
             event_bus=app.state.event_bus,
+            status_tracker=app.state.status_tracker,
         )
         app.state.auto_stop = AutoStopRegistry(app.state.isapi_engine.stop)
     except ConfigCorruptionError as exc:

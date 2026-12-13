@@ -508,6 +508,23 @@ textarea:focus-visible {
   border-radius: var(--radius-sm);
 }
 
+.ir-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.35);
+  transition: background var(--transition), box-shadow var(--transition);
+}
+
+.btn-ir.is-active .ir-dot {
+  background: var(--accent-green);
+  box-shadow: 0 0 8px var(--accent-green);
+}
+
+.btn-ir.is-active {
+  border-color: rgba(34, 197, 94, 0.55);
+}
+
 .btn-ir-on {
   background: var(--accent-ir-soft);
   border-color: rgba(249, 115, 22, 0.45);
@@ -1060,6 +1077,35 @@ dialog input:focus {
 
 .flow-example strong {
   color: var(--accent-blue);
+}
+
+.how-ptz-box {
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-inset);
+  padding: 11px 13px;
+}
+
+.how-ptz-box h3 {
+  margin: 0 0 5px;
+  font-size: 13px;
+  color: #86efac;
+}
+
+.how-ptz-box p {
+  margin: 0 0 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.how-ptz-box ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.55;
 }
 
 .maintenance-grid {

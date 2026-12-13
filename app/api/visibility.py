@@ -16,6 +16,7 @@ async def event_history(request: Request) -> dict[str, Any]:
         "events": event_bus.history(),
         "last_seen": status_tracker.last_seen,
         "reachability": status_tracker.reachability,
+        "ir_states": status_tracker.ir_states,
     }
 
 
@@ -52,6 +53,7 @@ async def status(request: Request) -> dict[str, Any]:
     return {
         "last_seen": status_tracker.last_seen,
         "reachability": status_tracker.reachability,
+        "ir_states": status_tracker.ir_states,
     }
 
 

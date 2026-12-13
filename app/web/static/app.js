@@ -107,6 +107,7 @@ async function loadCameras() {
     const allowed = camera.actions == null ? Object.keys(actions) : camera.actions;
     const reachInfo = status.reachability?.[username];
     const reachability = reachInfo?.state || "unknown";
+    const irState = status.ir_states?.[username] || "unknown";
     const reachDetail = reachInfo?.message
       ? `${reachability.replace("_", " ")} — ${reachInfo.message} (checked ${relativeTime(reachInfo.checked_at)}). Click to re-check.`
       : "Not checked yet. Click to check reachability.";
@@ -114,8 +115,9 @@ async function loadCameras() {
     const actionButtons = allowed.map((token) => {
       const action = actions[token];
       if (!action) return "";
-      const cls = actionButtonClass(token, action.label);
-      return `<button type="button" class="${cls}" data-trigger="${escapeHtml(token)}" data-username="${escapeHtml(username)}">${escapeHtml(action.label)}</button>`;
+      const isActive = (token === "98" && irState === "on") || (token === "99" && irState === "off");
+      const cls = `${actionButtonClass(token, action.label)}${isActive ? " is-active" : ""}`;
+      return `<button type="button" class="${cls}" data-trigger="${escapeHtml(token)}" data-username="${escapeHtml(username)}"><span class="ir-dot" aria-hidden="true"></span>${escapeHtml(action.label)}</button>`;
     }).join("");
 
     const card = document.createElement("article");
@@ -391,7 +393,13 @@ function connectEventStream() {
     if (!paused) setStreamState("connecting", "Reconnecting");
   };
   source.onmessage = (message) => {
-    try { renderEvent(JSON.parse(message.data)); } catch {}
+    try {
+      const event = JSON.parse(message.data);
+      renderEvent(event);
+      if (event.kind === "isapi_response") {
+        loadCameras();
+      }
+    } catch {}
   };
 }
 

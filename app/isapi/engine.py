@@ -86,10 +86,12 @@ class IsapiActionEngine:
         *,
         transport: httpx.AsyncBaseTransport | None = None,
         event_bus: Any | None = None,
+        status_tracker: Any | None = None,
     ) -> None:
         self.repository = repository
         self.transport = transport
         self.event_bus = event_bus
+        self.status_tracker = status_tracker
         self._locks: dict[str, asyncio.Lock] = {}
 
     def _lock(self, username: str) -> asyncio.Lock:
@@ -117,6 +119,7 @@ class IsapiActionEngine:
         if camera is None:
             return IsapiResult(False, None, f"unknown camera username: {username}")
         action = await self.repository.get_action(token)
+        desired_mode: str | None = None
         if action is None:
             path = f"/ISAPI/PTZCtrl/channels/{camera.get('channel', 1)}/presets/{token}/goto"
             payload = None
@@ -165,7 +168,7 @@ class IsapiActionEngine:
                         existing.status_code,
                         f"could not merge existing SupplementLight settings: {type(exc).__name__}",
                     )
-        return await self._request(
+        result = await self._request(
             camera,
             username,
             method,
@@ -175,6 +178,9 @@ class IsapiActionEngine:
             source=source,
             correlation_id=correlation_id,
         )
+        if result.ok and desired_mode is not None and self.status_tracker is not None:
+            self.status_tracker.set_ir_state(username, desired_mode)
+        return result
 
     async def _request(
         self,
