@@ -10,6 +10,20 @@ The primary use case is switching IR illumination in a swiftlet house from Friga
 
 For a full architecture and maintenance guide, read [TAKEOVER_GUIDE.md](TAKEOVER_GUIDE.md).
 
+## Screenshots
+
+**Dashboard & Live Translation Log**
+
+![ONVIF IR Bridge Dashboard](docs/images/ui-dashboard.jpg)
+
+**Camera Configuration & Live Frigate ONVIF Config Preview**
+
+![Edit Camera Modal](docs/images/ui-edit-camera.png)
+
+**How This Bridge Works**
+
+![How This Bridge Works Dialog](docs/images/ui-how-it-works.png)
+
 ## Current status
 
 Stages 0-8 are implemented:
@@ -169,20 +183,6 @@ The UI provides:
 - Frigate YAML copy modal and non-blocking toast notifications
 - Live translation log (newest at top) with camera/source filters, pause toggle, and **Clear log** (`DELETE /api/events`)
 - "How it works" dialog explaining the bridge flow and why Frigate NVR shows the PTZ menu
-
-### Screenshots
-
-**Dashboard & Live Translation Log**
-
-![ONVIF IR Bridge Dashboard](docs/images/ui-dashboard.jpg)
-
-**Camera Configuration & Live Frigate ONVIF Config Preview**
-
-![Edit Camera Modal](docs/images/ui-edit-camera.png)
-
-**How This Bridge Works**
-
-![How This Bridge Works Dialog](docs/images/ui-how-it-works.png)
 
 There is no UI authentication. Keep port `8000` on a trusted LAN or Tailscale
 network and do not expose it to the public internet.
