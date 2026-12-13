@@ -1,0 +1,15 @@
+services:
+  hikvision-onvif-ir-bridge:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: hikvision-onvif-ir-bridge
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      TZ: Asia/Phnom_Penh
+      DATA_DIR: /app/data
+      LOG_BUFFER_SIZE: 500
+    volumes:
+      - ../data:/app/data

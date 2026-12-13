@@ -57,6 +57,17 @@ Open:
 
 Do not run duplicate uvicorn instances on port `8000`.
 
+## Run with Docker / Dockge
+
+Docker files live in `docker/`:
+
+```bash
+docker compose -f docker/docker-compose.yml up -d --build
+```
+
+- `docker/docker-compose.yml` mounts `../data:/app/data` so `data/config.json` persists across rebuilds.
+- Runs as a single `uvicorn` worker process on port `8000` (required for in-memory event history, status tracking, and per-camera locks).
+
 ## Run tests
 
 ```powershell
