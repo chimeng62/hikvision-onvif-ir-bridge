@@ -1,0 +1,34 @@
+You are helping me design and implement general feature ideas for my project **hikvision-onvif-ir-bridge**.
+
+### Current Project Context
+- **What it is:** A lightweight Python Flask mock ONVIF server that exposes ONVIF PTZ presets (`IR ON` = token `98`, `IR OFF` = token `99`) to **Frigate NVR** and translates `GotoPreset` SOAP calls into HTTP Digest-authenticated `PUT` requests to a Hikvision camera's ISAPI endpoint (`/ISAPI/Image/channels/1/supplementLight`, toggling `<supplementLightMode>` between `irLight` and `close`).
+- **Why it exists:** Frigate supports ONVIF PTZ presets in its UI, while the Hikvision camera's IR illuminator is controlled via ISAPI without disabling day/night IR-cut switching.
+- **Current setup:** Running on a Windows desktop (`192.168.0.174:8000`) talking to Frigate NVR (`192.168.0.104:5000`, running via Docker Compose / Dockge inside a Proxmox LXC) and a Hikvision camera (`192.168.0.4`). Also planned for future Docker Compose / Dockge deployment alongside Frigate.
+
+### What I Want From You
+Brainstorm practical, general feature ideas for expanding this bridge and help me prioritize them. Cover ideas across categories such as:
+1. **Camera & ISAPI control:** Multi-camera / multi-channel support, reading current `supplementLight` state via `GET` before/after switching, IR brightness presets (e.g., 25% / 50% / 100% or `irLightBrightness` control), white/supplement light or mixed-light modes where supported, and graceful handling of camera firmware/ISAPI differences.
+2. **ONVIF & Frigate integration:** Cleaner preset naming/ordering, status/health endpoints or logging improvements, handling multiple Frigate cameras or profiles, and keeping `GotoPreset` fast and thread-safe.
+3. **Configuration, security & deployment:** Environment variables / `.env` / YAML config instead of hardcoded IPs or interactive prompts, basic auth/token protection if needed on LAN, and clean Docker Compose / Dockge deployment alongside Frigate.
+4. **Automation & observability:** Simple webhook/HTTP endpoints or Home Assistant / Frigate automation hooks, state caching or retry/backoff on transient camera timeouts, and clear error reporting when ISAPI returns non-200 responses.
+
+### How to Respond
+- Group the ideas clearly by category and practicality (quick wins vs. bigger enhancements).
+- Briefly explain **what each feature does**, **why it's useful**, and **any gotchas** with Hikvision ISAPI or Frigate's ONVIF client.
+- Keep suggestions modular so we can implement them one feature at a time without breaking the working `98` (`IR ON`) and `99` (`IR OFF`) flow.
+
+The IR on/off feature is for cameras inside swiftlet house as to turn on only when needed to see to avoid scaring the swiftlet from the red IR light. 
+
+Add an auto-off timer that automatically switches Hikvision IR back to close after a set delay so red IR light is not left on inside a swiftlet house and disturb the birds if forgotten.
+
+Read current supplementLight settings via GET /ISAPI/Image/channels/1/supplementLight before sending PUT updates so existing whiteLightBrightness and mixed-light fields are preserved instead of overwritten with hardcoded defaults.
+
+Load camera IP, credentials, listen port, and auto-off timer from environment variables or a .env file (falling back to getpass when unset) so the bridge starts unattended without interactive prompts.
+
+Retry transient ISAPI timeouts or non-200 responses and log clear error diagnostics when a camera rejects or stalls a PUT request so failed IR switches are visible and recoverable.
+
+Support multiple Hikvision cameras via separate bridge ports or camera profiles mapped to distinct camera IPs so IR can be toggled independently per swiftlet house room or zone.
+
+Trigger IR ON and IR OFF presets from Frigate automations or Home Assistant only during manual inspection windows or specific hours so IR stays off outside active viewing times.
+
+Route ONVIF requests to the matching Hikvision camera IP and credentials by looking up the incoming WS-Security ONVIF username in a key-value config map so adding cameras only requires one new entry and a Frigate onvif.user value.
