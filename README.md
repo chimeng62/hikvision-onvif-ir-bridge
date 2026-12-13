@@ -37,7 +37,7 @@ Stages 0-8 are implemented:
 - Event history and SSE translation log
 - Compact dark Web UI
 
-Stage 9 hardening is intentionally skipped (for trusted LAN / Tailscale-only deployments), and Stage 10 packaging is next.
+Stage 9 hardening is intentionally skipped (for trusted LAN / Tailscale-only deployments).
 
 The custom-action editor and UI PTZ pad were intentionally removed. Presets
 `98` and `99` are code-defined supported actions. The UI remains a compact
@@ -75,7 +75,7 @@ Do not run duplicate uvicorn instances on port `8000`.
 
 ### Option A: Pull prebuilt image in Dockge (recommended)
 
-Create a new stack in **Dockge** and paste this `compose.yaml`:
+Create a new stack in **Dockge** LXC that also host the Frigate NVR and paste this `compose.yaml`:
 
 ```yaml
 services:
