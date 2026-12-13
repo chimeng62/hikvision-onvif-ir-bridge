@@ -1,9 +1,31 @@
+from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator
+
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 
+from app.api.config import get_repository, router as config_router
+from app.onvif.routes import router as onvif_router
 from app.settings import get_settings
+from app.store.repository import ConfigCorruptionError
 
-app = FastAPI(title="Hikvision ONVIF-to-ISAPI Bridge", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    try:
+        app.state.config_repository = get_repository()
+    except ConfigCorruptionError as exc:
+        raise RuntimeError(str(exc)) from exc
+    yield
+
+
+app = FastAPI(
+    title="Hikvision ONVIF-to-ISAPI Bridge",
+    version="0.1.0",
+    lifespan=lifespan,
+)
+app.include_router(config_router)
+app.include_router(onvif_router)
 
 
 @app.get("/", include_in_schema=False)

@@ -353,8 +353,8 @@ Do these only after Stage 10, one at a time, each behind its own tests.
 ## 8. Progress Checklist
 
 - [x] Stage 0: Scaffold, decisions, test harness
-- [ ] Stage 1: Data model, storage, REST CRUD
-- [ ] Stage 2: ONVIF SOAP core, auth, routing
+- [x] Stage 1: Data model, storage, REST CRUD
+- [x] Stage 2: ONVIF SOAP core, auth, routing
 - [ ] Stage 3: ISAPI client and action engine
 - [ ] Stage 4: Standard PTZ translation
 - [ ] Stage 5: Event bus, translation log, status (backend)
@@ -374,3 +374,14 @@ dependency/test configuration, a digest-auth fake Hikvision ISAPI server with
 fault-injection switches, runnable uvicorn commands, fixture guidance, and
 `docs/DECISIONS.md`. Verified with `py -m pytest`. Real Frigate SOAP captures
 remain open because the real camera and Frigate were not available.
+
+**2026-12-13 - Stage 1:** Added Pydantic camera/action models, atomic JSON
+persistence with corrupt-file backups, first-run `98` / `99` seeding, and REST
+CRUD endpoints. Password values are never returned. Verified with
+`py -m pytest`: 13 tests passed.
+
+**2026-12-13 - Stage 2:** Added hardened SOAP parsing, WS-Security digest/text
+authentication, per-camera routing, device/media/PTZ discovery responses,
+advertised XAddr construction, UTC date-time, per-camera preset filtering,
+PTZ supported-space discovery, and SOAP Faults for malformed or unauthorized
+requests. Verified with `py -m pytest`: 16 tests passed.

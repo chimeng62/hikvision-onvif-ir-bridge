@@ -18,6 +18,13 @@ py -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 Open `http://127.0.0.1:8000/ui/`.
 
+## Stage 1 configuration API
+
+Camera and custom-action CRUD is available under `/api/cameras` and
+`/api/actions`. Camera passwords are write-only: omit or blank password fields
+on updates to keep existing values. A camera username can be renamed through
+`PUT /api/cameras/{old_username}` with a `"username": "new_username"` field.
+
 To start both the bridge and fake camera together on Windows:
 
 ```powershell
@@ -26,6 +33,16 @@ powershell -ExecutionPolicy Bypass -File scripts\run_fake.ps1
 
 Production credentials belong only in environment variables or the gitignored
 data file.
+
+## Actual Frigate testing
+
+- **Stage 2:** Frigate discovery and ONVIF authentication can be tested. It
+  should see virtual cameras and presets, but IR preset execution is not wired
+  to the camera until Stage 3.
+- **Stage 3:** End-to-end IR ON / IR OFF testing against a real Hikvision test
+  camera becomes possible.
+- **Stage 4:** Directional and zoom PTZ commands can then be tested. They are
+  not required for IR preset control.
 
 ## Run the fake camera
 
