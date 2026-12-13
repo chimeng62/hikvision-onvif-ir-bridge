@@ -1,23 +1,23 @@
 from flask import Flask, Response, request
-from getpass import getpass
 import requests
 from requests.auth import HTTPDigestAuth
 import threading
 import xml.etree.ElementTree as ET
 import datetime
+import os
 
 app = Flask(__name__)
 
-HOST_IP = "192.168.0.174"
-PORT = 8000
-CAMERA_IP = "192.168.0.4"
-ISAPI_URL = f"http://{CAMERA_IP}/ISAPI/Image/channels/1/supplementLight"
+HOST_IP = os.getenv("BRIDGE_ADVERTISSED_HOST", "127.0.0.1")
+PORT = int(os.getenv("PORT", "8000"))
+CAMERA_IP = os.getenv("CAMERA_IP")
+CAMERA_USER = os.getenv("CAMERA_USER", "")
+CAMERA_PASS = os.getenv("CAMERA_PASS", "")
+ISAPI_URL = f"http://{CAMERA_IP}/ISAPI/Image/channels/1/supplementLight" if CAMERA_IP else ""
 
 PROFILE_TOKEN = "Profile_1"
 PTZ_CONFIG_TOKEN = "PTZCfg_1"
 
-CAMERA_USER = "admin"
-CAMERA_PASS = "Asdqwe12"
 ISAPI_LOCK = threading.Lock()
 HTTP_SESSION = requests.Session()
 
@@ -360,8 +360,8 @@ def ptz_service():
 
 
 if __name__ == "__main__":
+    if not CAMERA_IP or not CAMERA_USER or not CAMERA_PASS:
+        raise SystemExit("Set CAMERA_IP, CAMERA_USER, and CAMERA_PASS environment variables")
     print(f"Target Hikvision ISAPI endpoint: {ISAPI_URL}")
-    CAMERA_USER = input("Hikvision camera username: ").strip()
-    CAMERA_PASS = getpass("Hikvision camera password: ")
     print(f"ONVIF-to-ISAPI Bridge listening on http://{HOST_IP}:{PORT}/onvif/device_service")
     app.run(host="0.0.0.0", port=PORT, debug=False)
