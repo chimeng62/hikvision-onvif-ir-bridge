@@ -3,7 +3,7 @@
 A single-process FastAPI bridge that lets Frigate NVR control Hikvision ISAPI
 features through a mock ONVIF/PTZ interface.
 
-The primary use case is switching IR illumination in a swiftlet house:
+The primary use case is switching IR illumination in a swiftlet house from Frigate NVR livestream via PTZ presets:
 
 - Frigate preset `98` -> Hikvision IR ON
 - Frigate preset `99` -> Hikvision IR OFF
@@ -23,7 +23,7 @@ Stages 0-8 are implemented:
 - Event history and SSE translation log
 - Compact dark Web UI
 
-Stage 9 hardening and Stage 10 packaging are not complete.
+Stage 9 hardening is intentionally skipped (for trusted LAN / Tailscale-only deployments), and Stage 10 packaging is next.
 
 The custom-action editor and UI PTZ pad were intentionally removed. Presets
 `98` and `99` are code-defined supported actions. The UI remains a compact
@@ -82,23 +82,21 @@ powershell -ExecutionPolicy Bypass -File scripts\run_fake.ps1
 The virtual ONVIF username is the routing key:
 
 ```text
-Frigate onvif.user = "admin"
-                 -> data/config.json cameras["admin"]
+Frigate onvif.user = "hik3346"
+                 -> data/config.json cameras["hik3346"]
                  -> real camera IP and ISAPI credentials
 ```
 
-The camera display name is only UI text. It is not used for routing.
+In the Web UI, the **Virtual Username** is also used as the camera's display name
+so it matches your Frigate NVR camera name 1-to-1. The UI configures
+`onvif_pass` as blank (`""`) for username-only routing.
 
-Each camera also stores:
+Each camera stores:
 
 - Real IP/hostname
 - Real HTTP port
-- Real ISAPI username/password
+- Real ISAPI username/password (`real_user`, `real_pass` — write-only in the UI/API)
 - Channel
-- Optional virtual ONVIF password
-
-An empty `onvif_pass` enables username-only routing. Camera names, IP addresses,
-and camera/virtual credentials are managed through the UI or REST API.
 
 See [Frigate testing instructions](docs/FRIGATE_TEST.md).
 
@@ -108,14 +106,15 @@ See [Frigate testing instructions](docs/FRIGATE_TEST.md).
 onvif:
   host: 192.168.0.174
   port: 8000
-  user: admin
-  password: <nonempty-placeholder>
+  # Must match Virtual Username in ONVIF IR Bridge
+  user: hik3346
+  password: doesnotmatter
   ignore_time_mismatch: true
 ```
 
-If `onvif_pass` is blank, the password field may contain any nonempty value
-because the bridge routes by username. The ISAPI username/password remain
-separate camera credentials.
+Because the bridge routes by username when `onvif_pass` is blank, `password`
+can be `doesnotmatter` (Frigate only requires a nonempty string). The camera's
+real ISAPI credentials remain separate inside `data/config.json`.
 
 Frigate should discover:
 
@@ -128,25 +127,22 @@ Frigate should discover:
 
 The UI provides:
 
-- Compact camera cards
-- Add/edit/delete cameras
-- Frigate YAML copy button with hover preview
-- IR ON/OFF quick buttons
-- Reachability and last-Frigate-request status
-- A compact live translation log
-- Source/camera filters, pause, and clear controls
-- A "How it works" system-flow dialog
+- Compact camera cards with a clickable reachability badge (`reachable`, `auth failed`, `unreachable`, `unknown`) and hover details
+- Automatic reachability and IR state (`supplementLightMode`) polling at startup, every 60 seconds, and on camera add/edit, plus a **Check all** button
+- **IR ON** / **IR OFF** quick buttons with a glowing green indicator dot showing each camera's current IR state (updated live from both UI and Frigate actions)
+- Add/edit camera modal with a **Camera's Web UI Credentials** section and a live-updating Frigate NVR ONVIF YAML preview
+- Frigate YAML copy modal and non-blocking toast notifications
+- Live translation log (newest at top) with camera/source filters, pause toggle, and **Clear log** (`DELETE /api/events`)
+- "How it works" dialog explaining the bridge flow and why Frigate NVR shows the PTZ menu
 
-There is currently no UI authentication. Do not expose port `8000` to the
-internet; keep it on the trusted LAN until Stage 9 hardening is implemented.
+There is no UI authentication. Keep port `8000` on a trusted LAN or Tailscale
+network and do not expose it to the public internet.
 
 ## Security
 
-- `data/config.json` is gitignored and contains plaintext credentials.
+- `data/config.json` is gitignored and contains plaintext ISAPI credentials (`real_pass` is write-only in the UI/API and omitted from REST responses).
 - Never commit passwords or put them in fixtures, logs, events, or screenshots.
-- Use the UI/API only on a trusted LAN until authentication is added.
-- Secrets shown in older chat, terminal history, or documentation should be
-  rotated.
+- Use the UI/API only on a trusted LAN or secured Tailscale network.
 - Port `8000` must not be exposed to the public internet.
 
 ## Project files
