@@ -59,6 +59,30 @@ Do not run duplicate uvicorn instances on port `8000`.
 
 ## Run with Docker / Dockge
 
+### Option A: Pull prebuilt image in Dockge (recommended)
+
+Create a new stack in **Dockge** and paste this `compose.yaml`:
+
+```yaml
+services:
+  hikvision-onvif-ir-bridge:
+    image: ghcr.io/chimeng62/hikvision-onvif-ir-bridge:latest
+    container_name: hikvision-onvif-ir-bridge
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      TZ: Asia/Phnom_Penh
+      DATA_DIR: /app/data
+      LOG_BUFFER_SIZE: 500
+    volumes:
+      - ./data:/app/data
+```
+
+Then open `http://<host-ip>:8000/ui/` to add your cameras.
+
+### Option B: Build locally from source
+
 Docker files live in `docker/`:
 
 ```bash
@@ -145,6 +169,20 @@ The UI provides:
 - Frigate YAML copy modal and non-blocking toast notifications
 - Live translation log (newest at top) with camera/source filters, pause toggle, and **Clear log** (`DELETE /api/events`)
 - "How it works" dialog explaining the bridge flow and why Frigate NVR shows the PTZ menu
+
+### Screenshots
+
+**Dashboard & Live Translation Log**
+
+![ONVIF IR Bridge Dashboard](docs/images/ui-dashboard.jpg)
+
+**Camera Configuration & Live Frigate ONVIF Config Preview**
+
+![Edit Camera Modal](docs/images/ui-edit-camera.png)
+
+**How This Bridge Works**
+
+![How This Bridge Works Dialog](docs/images/ui-how-it-works.png)
 
 There is no UI authentication. Keep port `8000` on a trusted LAN or Tailscale
 network and do not expose it to the public internet.
