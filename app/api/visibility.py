@@ -19,6 +19,12 @@ async def event_history(request: Request) -> dict[str, Any]:
     }
 
 
+@router.delete("/events")
+async def clear_events(request: Request) -> dict[str, str]:
+    request.app.state.event_bus.clear()
+    return {"status": "cleared"}
+
+
 @router.get("/events/stream")
 async def event_stream(request: Request) -> StreamingResponse:
     event_bus = request.app.state.event_bus

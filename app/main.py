@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
 
@@ -31,7 +32,21 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.auto_stop = AutoStopRegistry(app.state.isapi_engine.stop)
     except ConfigCorruptionError as exc:
         raise RuntimeError(str(exc)) from exc
-    yield
+
+    async def periodic_reachability_check() -> None:
+        while True:
+            try:
+                await app.state.status_tracker.check_all()
+            except Exception:
+                pass
+            await asyncio.sleep(60)
+
+    check_task = asyncio.create_task(periodic_reachability_check())
+    try:
+        yield
+    finally:
+        check_task.cancel()
+        await asyncio.gather(check_task, return_exceptions=True)
 
 
 app = FastAPI(

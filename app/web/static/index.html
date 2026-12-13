@@ -7,117 +7,244 @@
   <link rel="stylesheet" href="/ui/style.css">
 </head>
 <body>
-  <main>
+  <div class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">IR</div>
-        <div>
-          <span class="eyebrow">LOCAL CAMERA TOOLKIT</span>
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" />
+            <path d="M4.93 19.07a10 10 0 0 1 0 -14.14" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+            <path d="M7.76 16.24a6 6 0 0 1 0 -8.48" />
+            <path d="M16.24 7.76a6 6 0 0 1 0 8.48" />
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <div class="brand-eyebrow-row">
+            <span class="eyebrow">LOCAL CAMERA TOOLKIT</span>
+            <span id="stream-status" class="stream-pill is-connecting">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span class="stream-label">Connecting</span>
+            </span>
+          </div>
           <h1>ONVIF IR Bridge</h1>
-          <p>Translate Frigate ONVIF presets into Hikvision ISAPI actions</p>
-          <p>e.g toggle IR lights for cameras inside swiftlet house</p>
+          <p>Translate Frigate ONVIF presets into Hikvision ISAPI actions — e.g. toggle IR lights inside a swiftlet house.</p>
         </div>
       </div>
       <div class="header-actions">
-        <button id="how-it-works" type="button">How it works</button>
-        <button id="add-camera" type="button">Add camera</button>
+        <button id="how-it-works" class="btn btn-secondary" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+            <path d="M12 17h.01" />
+          </svg>
+          How it works
+        </button>
+        <button id="add-camera" class="btn btn-primary" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14" />
+            <path d="M5 12h14" />
+          </svg>
+          Add camera
+        </button>
       </div>
     </header>
-    <section class="camera-section">
-      <div class="section-heading">
-        <span>CAMERA TOOLKIT</span>
-        <strong id="camera-count">0 cameras</strong>
-      </div>
-      <section id="camera-list" aria-live="polite"></section>
-    </section>
-    <section class="action-section">
-      <div class="section-heading">
-        <span>SUPPORTED ACTIONS</span>
-        <strong>Code-defined</strong>
-      </div>
-      <div class="supported-actions">
-        <div class="supported-action">
-          <div><strong>98</strong><span>IR ON</span></div>
-          <p>GET current <code>SupplementLight</code>, change only <code>supplementLightMode</code> to <code>irLight</code>, then PUT.</p>
-        </div>
-        <div class="supported-action">
-          <div><strong>99</strong><span>IR OFF</span></div>
-          <p>GET current <code>SupplementLight</code>, change only <code>supplementLightMode</code> to <code>close</code>, then PUT.</p>
-        </div>
-      </div>
-    </section>
-    <noscript>Dynamic camera actions require JavaScript.</noscript>
-    <section class="log-section">
-      <div class="log-toolbar">
-        <h2>Translation log</h2>
-        <label><input id="log-pause" type="checkbox"> Pause</label>
-        <label>Camera <select id="log-camera"><option value="">All</option></select></label>
-        <label>Source <select id="log-source"><option value="">All</option><option value="frigate">Frigate</option><option value="ui">UI</option></select></label>
-        <label><input id="hide-noisy" type="checkbox"> Hide date-time</label>
-        <button id="clear-log" type="button">Clear view</button>
-      </div>
-      <div id="event-log" aria-live="polite"></div>
-    </section>
-  </main>
 
-  <dialog id="camera-dialog">
-    <form id="camera-form">
-      <h2 id="camera-dialog-title">Add camera</h2>
+    <main class="dashboard">
+      <section class="panel camera-section">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <span class="section-label">CAMERA TOOLKIT</span>
+            <strong id="camera-count" class="count-pill">0 cameras</strong>
+          </div>
+          <button id="check-all" class="btn btn-ghost btn-sm" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+              <path d="M21 3v5h-5" />
+            </svg>
+            Check all
+          </button>
+        </div>
+        <section id="camera-list" aria-live="polite"></section>
+      </section>
+
+      <section class="panel action-section">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <span class="section-label">SUPPORTED ACTIONS</span>
+            <strong class="count-pill">Code-defined</strong>
+          </div>
+        </div>
+        <div class="supported-actions">
+          <div class="supported-action is-on">
+            <div class="action-badge-row">
+              <strong class="preset-token">98</strong>
+              <div>
+                <span class="action-name">IR ON</span>
+                <span class="action-sub">SupplementLight → <code>irLight</code></span>
+              </div>
+            </div>
+            <p>GET current <code>SupplementLight</code>, change only <code>supplementLightMode</code> to <code>irLight</code>, then PUT.</p>
+          </div>
+          <div class="supported-action is-off">
+            <div class="action-badge-row">
+              <strong class="preset-token">99</strong>
+              <div>
+                <span class="action-name">IR OFF</span>
+                <span class="action-sub">SupplementLight → <code>close</code></span>
+              </div>
+            </div>
+            <p>GET current <code>SupplementLight</code>, change only <code>supplementLightMode</code> to <code>close</code>, then PUT.</p>
+          </div>
+        </div>
+      </section>
+
+      <noscript>Dynamic camera actions require JavaScript.</noscript>
+
+      <section class="panel log-section">
+        <div class="log-toolbar">
+          <div class="log-title-group">
+            <h2>Translation log</h2>
+            <span class="log-hint">Live ONVIF &amp; ISAPI activity</span>
+          </div>
+          <div class="log-controls">
+            <label class="toggle-chip">
+              <input id="log-pause" type="checkbox">
+              <span>Pause</span>
+            </label>
+            <label class="filter-field">
+              <span>Camera</span>
+              <select id="log-camera"><option value="">All</option></select>
+            </label>
+            <label class="filter-field">
+              <span>Source</span>
+              <select id="log-source">
+                <option value="">All</option>
+                <option value="frigate">Frigate</option>
+                <option value="ui">UI</option>
+              </select>
+            </label>
+            <button id="clear-log" class="btn btn-ghost btn-sm" type="button">Clear log</button>
+          </div>
+        </div>
+        <div id="event-log" aria-live="polite"></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="camera-dialog" class="modal">
+    <form id="camera-form" class="modal-form">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">CAMERA CONFIGURATION</span>
+          <h2 id="camera-dialog-title">Add camera</h2>
+        </div>
+        <button type="button" id="cancel-camera-x" class="btn-icon" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6L6 18" />
+            <path d="M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
       <input type="hidden" name="original_username">
-      <label>
-        Virtual Username
-        <input name="username" required autocomplete="off">
-        <small>Routing key used to match Frigate's <code>user</code> value to this real camera.</small>
-      </label>
-      <label>
-        Virtual Password (optional)
-        <input name="onvif_pass" type="password" autocomplete="new-password" placeholder="Blank = route by username only">
-        <small>Frigate's ONVIF password. Leave blank to authenticate only with the virtual username.</small>
-      </label>
-      <label>
-        Camera Name
-        <input name="name" required>
-        <small>Display name in the bridge UI. It is not used for ONVIF routing; the virtual username is the key.</small>
-      </label>
-      <label>
-        Real IP
-        <input name="ip" required>
-        <small>IP address or hostname of the real camera used for Hikvision ISAPI calls.</small>
-      </label>
-      <label>
-        Port
-        <input name="port" type="number" value="80" min="1" max="65535">
-        <small>Hikvision HTTP/HTTPS port on the real camera.</small>
-      </label>
-      <label>
-        Real Username
-        <input name="real_user" required autocomplete="off">
-        <small>Camera ISAPI login username used for HTTP Digest authentication.</small>
-      </label>
-      <label>
-        Real Password
-        <input name="real_pass" type="password" autocomplete="new-password" placeholder="Leave blank to keep">
-        <small>Camera ISAPI login password. Never entered as the Frigate virtual ONVIF password.</small>
-      </label>
-      <label>
-        Channel
-        <input name="channel" type="number" value="1" min="1">
-        <small>ISAPI channel number substituted for <code>{channel}</code> in action paths and XML.</small>
-      </label>
-      <div class="actions">
-        <button type="button" id="cancel-camera">Cancel</button>
-        <button type="submit">Save</button>
+      <div class="form-grid">
+        <label class="form-span-2">
+          Virtual Username
+          <input name="username" required autocomplete="off" placeholder="e.g. hik3346">
+          <small>Just use your Frigate NVR config camera name here. Routing key used to match Frigate's <code>user</code> value to this real camera.</small>
+        </label>
+        <div class="form-row-3">
+          <label>
+            Real IP
+            <input name="ip" required placeholder="e.g. 192.168.0.4">
+            <small>IP address or hostname of the real camera used for Hikvision ISAPI calls.</small>
+          </label>
+          <label>
+            Port
+            <input name="port" type="number" value="80" min="1" max="65535">
+            <small>Hikvision HTTP/HTTPS port.</small>
+          </label>
+          <label>
+            Channel
+            <input name="channel" type="number" value="1" min="1">
+            <small>ISAPI <code>{channel}</code> number.</small>
+          </label>
+        </div>
+        <div class="form-section-label">Camera's Web UI Credentials</div>
+        <label>
+          Real Username
+          <input name="real_user" required autocomplete="off" placeholder="e.g. admin">
+          <small>Camera ISAPI login username used for HTTP Digest authentication.</small>
+        </label>
+        <label>
+          Real Password
+          <input name="real_pass" type="password" autocomplete="new-password" placeholder="Leave blank to keep">
+          <small>Camera ISAPI login password. Never entered as the Frigate virtual ONVIF password.</small>
+        </label>
+      </div>
+      <div class="live-yaml-box">
+        <div class="live-yaml-header">
+          <div>
+            <span class="eyebrow">FRIGATE NVR ONVIF CONFIG</span>
+            <small class="live-yaml-hint">Updates live from Virtual Username</small>
+          </div>
+          <button type="button" id="copy-form-yaml" class="btn btn-ghost btn-sm">Copy YAML</button>
+        </div>
+        <pre class="code-block"><code id="form-yaml-preview"></code></pre>
       </div>
       <p id="camera-error" class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" id="cancel-camera" class="btn btn-secondary">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save camera</button>
+      </div>
     </form>
   </dialog>
-  <dialog id="how-dialog" class="how-dialog">
+
+  <dialog id="yaml-dialog" class="modal">
+    <div class="modal-form">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">FRIGATE CONFIG SNIPPET</span>
+          <h2 id="yaml-dialog-title">Frigate YAML</h2>
+        </div>
+        <button type="button" id="close-yaml" class="btn-icon" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6L6 18" />
+            <path d="M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <pre class="code-block"><code id="yaml-preview"></code></pre>
+      <div class="actions">
+        <button type="button" id="cancel-yaml" class="btn btn-secondary">Close</button>
+        <button type="button" id="copy-yaml-btn" class="btn btn-primary">Copy YAML</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="delete-dialog" class="modal modal-sm">
+    <div class="modal-form">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">CONFIRM REMOVAL</span>
+          <h2>Delete camera</h2>
+        </div>
+      </div>
+      <p class="confirm-copy">Remove <strong id="delete-camera-name"></strong> from the bridge configuration? Frigate ONVIF requests for this virtual username will stop routing.</p>
+      <div class="actions">
+        <button type="button" id="cancel-delete" class="btn btn-secondary">Cancel</button>
+        <button type="button" id="confirm-delete" class="btn btn-danger">Delete camera</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="how-dialog" class="modal how-dialog">
     <div class="how-header">
       <div>
         <span class="eyebrow">SYSTEM FLOW</span>
         <h2>How this bridge works</h2>
       </div>
-      <button type="button" id="close-how" aria-label="Close">Close</button>
+      <button type="button" id="close-how" class="btn btn-secondary btn-sm" aria-label="Close">Close</button>
     </div>
     <p class="how-summary">
       The bridge makes Frigate believe it is talking to a normal ONVIF/PTZ camera, then translates supported commands into Hikvision ISAPI HTTP calls.
@@ -175,6 +302,8 @@
       </section>
     </div>
   </dialog>
+
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
   <script src="/ui/app.js"></script>
 </body>
 </html>

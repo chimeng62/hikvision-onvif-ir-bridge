@@ -77,6 +77,9 @@ class EventBus:
     def history(self) -> list[dict[str, Any]]:
         return [asdict(copy.deepcopy(event)) for event in self._buffer]
 
+    def clear(self) -> None:
+        self._buffer.clear()
+
     async def subscribe(self) -> AsyncIterator[dict[str, Any]]:
         queue: asyncio.Queue[Event] = asyncio.Queue()
         self._subscribers.add(queue)
