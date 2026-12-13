@@ -21,6 +21,22 @@ function relativeTime(timestamp) {
   return `${Math.floor(seconds / 86400)}d ago`;
 }
 
+function localTimestamp(timestamp) {
+  if (!timestamp) return "-";
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return timestamp;
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Phnom_Penh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).format(date) + " GMT+7";
+}
+
 async function getJson(path) {
   const response = await fetch(path);
   if (!response.ok) throw new Error(await response.text());
@@ -194,7 +210,7 @@ function renderEvent(event) {
   if (event.method) summary = `${event.method} ${event.path} → ${event.status_code ?? "-"} (${event.latency_ms ?? "-"}ms)`;
   row.className = `event-row ${failed ? "failure" : "success"}`;
   row.innerHTML = `
-    <span>${escapeHtml(event.timestamp.replace("T", " ").replace("Z", ""))}</span>
+    <span>${escapeHtml(localTimestamp(event.timestamp))}</span>
     <span>${escapeHtml(event.source)} · ${escapeHtml(event.username || "-")}</span>
     <span>${escapeHtml(summary)}${event.message ? ` · ${escapeHtml(event.message)}` : ""}</span>
   `;

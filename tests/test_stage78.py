@@ -75,4 +75,6 @@ async def test_ui_serves_stage78_shell(tmp_path) -> None:
     assert css.status_code == 200
     assert js.status_code == 200
     assert b"EventSource" in js.content
+    assert b"Asia/Phnom_Penh" in js.content
+    assert b"GMT+7" in js.content
     assert history.status_code == 200

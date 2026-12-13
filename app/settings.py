@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     advertised_host: str | None = None
     fake_camera_url: str | None = None
     log_buffer_size: int = Field(default=500, ge=50, le=10000)
+    timezone: str = "Asia/Phnom_Penh"
 
 
 @lru_cache
